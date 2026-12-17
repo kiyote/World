@@ -1,16 +1,12 @@
-﻿
+
 using Common.Worlds.Builder.DelaunayVoronoi;
-using Kiyote.Geometry;
-using Kiyote.Geometry.DelaunayVoronoi;
-using Kiyote.Geometry.Randomization;
 using Microsoft.Extensions.DependencyInjection;
 
 var services = new ServiceCollection();
-services.AddRandomization();
-services.AddDelaunayVoronoi();
 services.AddDelaunayVoronoiWorldBuilder();
-ServiceProvider provider = services.BuildServiceProvider();
-ILandformBuilder landformBuilder = provider.GetRequiredService<ILandformBuilder>();
+using ServiceProvider provider = services.BuildServiceProvider( validateScopes: true );
+using IServiceScope scope = provider.CreateScope();
+ILandformBuilder landformBuilder = scope.ServiceProvider.GetRequiredService<ILandformBuilder>();
 
 /*
 ISize size = new Point( 500, 500 );

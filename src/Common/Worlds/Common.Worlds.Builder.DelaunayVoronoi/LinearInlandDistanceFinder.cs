@@ -1,25 +1,25 @@
 ﻿namespace Common.Worlds.Builder.DelaunayVoronoi;
 
 internal sealed class LinearInlandDistanceFinder : IInlandDistanceFinder {
-	Task<IReadOnlyDictionary<Cell, float>> IInlandDistanceFinder.CreateAsync(
+	Task<IReadOnlyDictionary<int, float>> IInlandDistanceFinder.CreateAsync(
 		ISize size,
 		ISearchableVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlySet<Cell> coast,
+		IReadOnlySet<int> landform,
+		IReadOnlySet<int> coast,
 		CancellationToken cancellationToken
 	) {
-		Dictionary<Cell, float> result = [];
-		HashSet<Cell> visited = [];
+		Dictionary<int, float> result = [];
+		HashSet<int> visited = [];
 		float currentElevation = 1.0f;
-		Queue<Cell> currentQueue = [];
+		Queue<int> currentQueue = [];
 
 		// Find all of the land adjacent to the coastline and set it to 1
-		foreach( Cell coastCell in coast ) {
+		foreach( int coastCell in coast ) {
 
 			cancellationToken.ThrowIfCancellationRequested();
 
-			IReadOnlyList<Cell> neighbours = map.Neighbours[coastCell];
-			foreach( Cell neighbourCell in neighbours ) {
+			ReadOnlySpan<int> neighbours = map.GetNeighbourIndices( coastCell );
+			foreach( int neighbourCell in neighbours ) {
 				if( !result.ContainsKey( neighbourCell )
 					&& landform.Contains( neighbourCell )
 				) {
@@ -35,15 +35,15 @@ internal sealed class LinearInlandDistanceFinder : IInlandDistanceFinder {
 		// neighbour cells, and setting their distance to the ocean equal to
 		// the current distance, or the distance already calculated, whichever
 		// is smaller
-		Queue<Cell> newQueue = [];
+		Queue<int> newQueue = [];
 		do {
 			currentElevation += 1.0F;
 			while( currentQueue.Count > 0 ) {
 
 				cancellationToken.ThrowIfCancellationRequested();
 
-				Cell cell = currentQueue.Dequeue();
-				foreach( Cell neighbour in map.Neighbours[cell] ) {
+				int cell = currentQueue.Dequeue();
+				foreach( int neighbour in map.GetNeighbourIndices( cell ) ) {
 					if( landform.Contains( neighbour )
 						&& !visited.Contains( neighbour )
 					) {
@@ -61,6 +61,6 @@ internal sealed class LinearInlandDistanceFinder : IInlandDistanceFinder {
 			newQueue = [];
 		} while( currentQueue.Count > 0 );
 
-		return Task.FromResult<IReadOnlyDictionary<Cell, float>>( result );
+		return Task.FromResult<IReadOnlyDictionary<int, float>>( result );
 	}
 }

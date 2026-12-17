@@ -1,10 +1,8 @@
 using Kiyote.Buffers;
-using Kiyote.Buffers.Numerics;
 using Kiyote.Geometry;
-using Kiyote.Geometry.Noises;
-using Kiyote.Geometry.Rasterizers;
 using Kiyote.Imaging;
 using Kiyote.Imaging.Png;
+using Kiyote.Mathematics.Randomization;
 
 namespace Common.Worlds.Builder.DelaunayVoronoi.Tests;
 
@@ -16,7 +14,7 @@ internal sealed class VoronoiWorldMapGeneratorIntegrationTests {
 	private IBufferFactory _bufferFactory;
 	private IImageWriter _imageWriter;
 
-	private IServiceProvider _provider;
+	private ServiceProvider _provider;
 	private IServiceScope _scope;
 	private string _folder;
 
@@ -27,21 +25,16 @@ internal sealed class VoronoiWorldMapGeneratorIntegrationTests {
 		Directory.CreateDirectory( _folder );
 		var services = new ServiceCollection();
 		services.AddCommonWorlds();
-		services.AddBuffers();
-		services.AddNumericBuffers();
+		services.AddRaggedBuffers();
 		services.AddDelaunayVoronoiWorldBuilder();
-		services.AddRandomization();
-		services.AddRasterizer();
-		services.AddDelaunayVoronoi();
-		services.AddNoise();
 		services.AddPngImaging();
 
-		_provider = services.BuildServiceProvider();
-
+		_provider = services.BuildServiceProvider( validateScopes: true );
 	}
 
 	[OneTimeTearDown]
 	public void OneTimeTearDown() {
+		_provider.Dispose();
 		Directory.Delete( _folder, true );
 	}
 
@@ -53,24 +46,33 @@ internal sealed class VoronoiWorldMapGeneratorIntegrationTests {
 		_bufferFactory = _provider.GetRequiredService<IBufferFactory>();
 		_imageWriter = _provider.GetRequiredService<IImageWriter>();
 
-		_worldMapGenerator = new VoronoiWorldMapGenerator(
-			_bufferFactory,
-			_provider.GetRequiredService<IRasterizer>(),
-			_provider.GetRequiredService<ILandformBuilder>(),
-			_provider.GetRequiredService<ISaltwaterFinder>(),
-			_provider.GetRequiredService<IFreshwaterFinder>(),
-			_provider.GetRequiredService<ILakeFinder>(),
-			_provider.GetRequiredService<ICoastFinder>(),
-			_provider.GetRequiredService<ITectonicPlateBuilder>(),
-			_provider.GetRequiredService<IInlandDistanceFinder>(),
-			_provider.GetRequiredService<IElevationBuilder>(),
-			_provider.GetRequiredService<IElevationScaler>()
-		);
+		_worldMapGenerator = _scope.ServiceProvider.GetRequiredService<IWorldMapGenerator>();
 	}
 
 	[TearDown]
 	public void TearDown() {
 		_scope.Dispose();
+	}
+
+	[Test]
+	[CancelAfter( 10000 )]
+	public async Task CreateAsync_GeneratesLandAndOcean() {
+		const int seed = 0x78901234;
+		_scope.ServiceProvider.GetRequiredService<IRandom>().Reinitialise( seed );
+		ISize size = new Point( 240, 180 );
+
+		WorldMaps maps = await _worldMapGenerator.CreateAsync(
+			seed, size, _neighbourLocator, TestContext.CurrentContext.CancellationToken
+		);
+
+		HashSet<TileTerrain> terrain = [];
+		for( int y = 0; y < size.Height; y++ ) {
+			for( int x = 0; x < size.Width; x++ ) {
+				terrain.Add( maps.Terrain[x, y] );
+			}
+		}
+
+		Assert.That( terrain, Does.Contain( TileTerrain.Ocean ).And.Contain( TileTerrain.Plain ) );
 	}
 
 	[Test]

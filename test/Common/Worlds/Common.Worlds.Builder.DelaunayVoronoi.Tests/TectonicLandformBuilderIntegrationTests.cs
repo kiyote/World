@@ -1,7 +1,5 @@
 using Kiyote.Buffers;
 using Kiyote.Geometry;
-using Kiyote.Geometry.DelaunayVoronoi;
-using Kiyote.Geometry.Randomization;
 using Kiyote.Geometry.Rasterizers;
 using Point = Kiyote.Geometry.Point;
 
@@ -27,8 +25,7 @@ public sealed class TectonicLandformBuilderIntegrationTests {
 		var services = new ServiceCollection();
 
 		services.AddDelaunayVoronoiWorldBuilder();
-		services.AddRasterizer();
-		services.AddBuffers();
+		services.AddRaggedBuffers();
 
 		_provider = services.BuildServiceProvider();
 	}
@@ -39,13 +36,8 @@ public sealed class TectonicLandformBuilderIntegrationTests {
 
 		_rasterizer = _provider.GetRequiredService<IRasterizer>();
 		_bufferFactory = _provider.GetRequiredService<IBufferFactory>();
-		_tectonicPlateBuilder = _provider.GetRequiredService<ITectonicPlateBuilder>();
-
-		_landformBuilder = new TectonicLandformBuilder(
-			_provider.GetRequiredService<IRandom>(),
-			_provider.GetRequiredService<IVoronoiBuilder>(),
-			_provider.GetRequiredService<ISearchableVoronoiFactory>()
-		);
+		_tectonicPlateBuilder = _scope.ServiceProvider.GetRequiredService<ITectonicPlateBuilder>();
+		_landformBuilder = _scope.ServiceProvider.GetRequiredService<ILandformBuilder>();
 	}
 
 	[TearDown]
@@ -67,8 +59,8 @@ public sealed class TectonicLandformBuilderIntegrationTests {
 
 		IBuffer<float> buffer = _bufferFactory.Create<float>( size.Width, size.Height, 0.0f );
 
-		foreach( Cell cell in landform.Cells ) {
-			_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+		foreach( int cell in landform.Cells ) {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 				buffer[x, y] = 0.3f;
 			} );
 		}

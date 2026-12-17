@@ -2,10 +2,10 @@
 
 public interface ICoastFinder {
 
-	IReadOnlySet<Cell> Find(
+	IReadOnlySet<int> Find(
 		ISize size,
 		ISearchableVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlySet<Cell> saltwater
+		IReadOnlySet<int> landform,
+		IReadOnlySet<int> saltwater
 	);
 }

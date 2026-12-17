@@ -1,4 +1,6 @@
-﻿Size: 500x500, CellSize: 20, Distance: 5
+Size: 500x500, CellSize: 20, Distance: 5
+
+These are historical results from before the migration to `Kiyote.Code`. The current Voronoi benchmark uses the indexed geometry API and resolves its builder from a dependency injection scope.
 
 ```
 BenchmarkDotNet v0.14.0, Windows 10 (10.0.19045.5247/22H2/2022Update)

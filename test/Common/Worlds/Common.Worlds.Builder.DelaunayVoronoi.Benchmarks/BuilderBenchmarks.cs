@@ -1,7 +1,6 @@
-﻿using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Attributes;
 using Kiyote.Geometry;
-using Kiyote.Geometry.DelaunayVoronoi;
-using Kiyote.Geometry.Randomization;
+using Kiyote.Mathematics.Randomization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Common.Worlds.Builder.DelaunayVoronoi.Benchmarks;
@@ -10,17 +9,17 @@ namespace Common.Worlds.Builder.DelaunayVoronoi.Benchmarks;
 public class BuilderBenchmarks {
 
 	private readonly ISize _size;
-	private readonly IReadOnlyList<Point> _points;
+	private ServiceProvider _provider = null!;
+	private IServiceScope _scope = null!;
 	/*
 	private readonly ISearchableVoronoi _map;
-	private readonly IReadOnlySet<Cell> _landform;
-	private readonly IReadOnlySet<Cell> _saltwater;
-	private readonly IReadOnlySet<Cell> _freshwater;
-	private readonly IReadOnlyList<IReadOnlySet<Cell>> _lakes;
+	private readonly IReadOnlySet<int> _landform;
+	private readonly IReadOnlySet<int> _saltwater;
+	private readonly IReadOnlySet<int> _freshwater;
+	private readonly IReadOnlyList<IReadOnlySet<int>> _lakes;
 	*/
 
-	private readonly ILandformBuilder _landformBuilder;
-	private readonly IVoronoiBuilder _voronoiBuilder;
+	private IVoronoiBuilder _voronoiBuilder = null!;
 	/*
 	private readonly ISaltwaterBuilder _saltwaterBuilder;
 	private readonly IFreshwaterBuilder _freshwaterBuilder;
@@ -29,13 +28,16 @@ public class BuilderBenchmarks {
 	*/
 
 	public BuilderBenchmarks() {
+		_size = new Point( 500, 500 );
+	}
+
+	[GlobalSetup]
+	public void Setup() {
 		var services = new ServiceCollection();
-		services.AddRandomization();
-		services.AddDelaunayVoronoi();
 		services.AddDelaunayVoronoiWorldBuilder();
-		ServiceProvider provider = services.BuildServiceProvider();
-		_landformBuilder = provider.GetRequiredService<ILandformBuilder>();
-		_voronoiBuilder = provider.GetRequiredService<IVoronoiBuilder>();
+		_provider = services.BuildServiceProvider( validateScopes: true );
+		_scope = _provider.CreateScope();
+		_voronoiBuilder = _scope.ServiceProvider.GetRequiredService<IVoronoiBuilder>();
 		/*
 		_saltwaterBuilder = provider.GetRequiredService<ISaltwaterBuilder>();
 		_freshwaterBuilder = provider.GetRequiredService<IFreshwaterBuilder>();
@@ -43,18 +45,20 @@ public class BuilderBenchmarks {
 		_coastBuilder = provider.GetRequiredService<ICoastBuilder>();
 		*/
 
-		_size = new Point( 500, 500 );
-
-		IPointFactory pointsFactory = provider.GetRequiredService<IPointFactory>();
-		IRandom random = provider.GetRequiredService<IRandom>();
+		IRandom random = _scope.ServiceProvider.GetRequiredService<IRandom>();
 		random.Reinitialise( 0x78901234 );
-		_points = pointsFactory.Fill( _size, 5 );
 		/*
 		_landform = _landformBuilder.Create( _size, out _map );
 		_saltwater = _saltwaterBuilder.Create( _size, _map, _landform );
 		_freshwater = _freshwaterBuilder.Create( _size, _map, _landform, _saltwater );
 		_lakes = _lakeBuilder.Create( _size, _map, _landform, _saltwater, _freshwater );
 		*/
+	}
+
+	[GlobalCleanup]
+	public void Cleanup() {
+		_scope.Dispose();
+		_provider.Dispose();
 	}
 
 	[Benchmark]

@@ -25,8 +25,7 @@ internal sealed class LakeFinderIntegrationTests {
 		_folder = Path.Combine( Path.GetTempPath(), "world", nameof( LakeFinderIntegrationTests ) );
 		Directory.CreateDirectory( _folder );
 		var services = new ServiceCollection();
-		services.AddRasterizer();
-		services.AddBuffers();
+		services.AddRaggedBuffers();
 		services.AddDelaunayVoronoiWorldBuilder();
 
 		_provider = services.BuildServiceProvider();
@@ -64,27 +63,27 @@ internal sealed class LakeFinderIntegrationTests {
 		ISize size = new Point( 1000, 1000 );
 		TectonicPlates tectonicPlates = _tectonicPlateBuilder.Create( size );
 		Landform landform = await _landformBuilder.CreateAsync( size, tectonicPlates, TestContext.CurrentContext.CancellationToken );
-		IReadOnlySet<Cell> saltwater = _saltwaterBuilder.Find( size, landform.Map, landform.Cells );
-		IReadOnlySet<Cell> freshwater = _freshwaterBuilder.Create( size, landform.Map, landform.Cells, saltwater );
-		IReadOnlyList<IReadOnlySet<Cell>> lakes = _builder.Finder( size, landform.Map, landform.Cells, saltwater, freshwater );
+		IReadOnlySet<int> saltwater = _saltwaterBuilder.Find( size, landform.Map, landform.Cells );
+		IReadOnlySet<int> freshwater = _freshwaterBuilder.Create( size, landform.Map, landform.Cells, saltwater );
+		IReadOnlyList<IReadOnlySet<int>> lakes = _builder.Finder( size, landform.Map, landform.Cells, saltwater, freshwater );
 
 		IBuffer<float> buffer = _bufferFactory.Create<float>( size.Width, size.Height, 0.0f );
 
-		foreach( Cell cell in landform.Cells ) {
-			_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+		foreach( int cell in landform.Cells ) {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 				buffer[x, y] = 0.3f;
 			} );
 		}
 
-		foreach( Cell cell in freshwater ) {
-			_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+		foreach( int cell in freshwater ) {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 				buffer[x, y] = 0.5f;
 			} );
 		}
 
-		foreach( IReadOnlySet<Cell> lake in lakes) {
-			foreach( Cell cell in lake ) {
-				_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+		foreach( IReadOnlySet<int> lake in lakes) {
+			foreach( int cell in lake ) {
+				_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 					buffer[x, y] = 1.0f;
 				} );
 			}

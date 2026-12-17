@@ -1,5 +1,5 @@
-﻿using System.Numerics;
-using Kiyote.Geometry.Noises;
+using System.Numerics;
+using Kiyote.Mathematics.Noises;
 
 namespace Common.Worlds.Builder.DelaunayVoronoi;
 
@@ -13,36 +13,39 @@ internal class MountainousElevationBuilder : IElevationBuilder {
 		_noisyEdgeFactory = noisyEdgeFactory;
 	}
 
-	Task<IReadOnlyDictionary<Cell, float>> IElevationBuilder.CreateAsync(
+	Task<IReadOnlyDictionary<int, float>> IElevationBuilder.CreateAsync(
 		ISize size,
 		TectonicPlates tectonicPlates,
 		ISearchableVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlyDictionary<Cell, float> inlandDistance,
+		IReadOnlySet<int> landform,
+		IReadOnlyDictionary<int, float> inlandDistance,
 		CancellationToken cancellationToken
 	) {
-		Dictionary<Cell, float> result = [];
+		Dictionary<int, float> result = [];
 
 		float minimumIntensity = float.MaxValue;
 		float maximumIntensity = float.MinValue;
 		Dictionary<Edge, float> collidingEdges = [];
 		Dictionary<Edge, Edge> controls = [];
 		HashSet<Edge> mountainEdges = [];  // Dedupes processed edges
+		IVoronoi plates = tectonicPlates.Plates;
 
 		// Find the cells where plates are colliding and those will be our
 		// mountain ranges
-		foreach( KeyValuePair<Cell, Vector2> plate in tectonicPlates.Velocity ) {
+		foreach( KeyValuePair<int, Vector2> plate in tectonicPlates.Velocity ) {
 
 			cancellationToken.ThrowIfCancellationRequested();
 
-			IReadOnlyList<Cell> neighbours = tectonicPlates.Plates.Neighbours[plate.Key];
-			foreach( Cell neighbour in neighbours ) {
+			ReadOnlySpan<int> neighbours = plates.GetNeighbourIndices( plate.Key );
+			foreach( int neighbour in neighbours ) {
 				float dot = Vector2.Dot( plate.Value, tectonicPlates.Velocity[neighbour] );
 				if( dot < 0.0f ) {
 					// These are colliding plates, so find their shared edges
 					float intensity = Math.Abs( dot );
-					foreach( Edge source in plate.Key.Polygon.Edges ) {
-						foreach( Edge target in neighbour.Polygon.Edges ) {
+					Polygon sourcePolygon = plates.ExportPolygon( plate.Key );
+					Polygon targetPolygon = plates.ExportPolygon( neighbour );
+					foreach( Edge source in sourcePolygon.Edges ) {
+						foreach( Edge target in targetPolygon.Edges ) {
 							if( 
 								!mountainEdges.Contains( source )
 								&& !mountainEdges.Contains( target )
@@ -60,7 +63,7 @@ internal class MountainousElevationBuilder : IElevationBuilder {
 									intensity = Math.Max( intensity, value );
 								}
 								collidingEdges[source] = intensity;
-								controls[source] = new Edge( plate.Key.Center, neighbour.Center );
+								controls[source] = new Edge( plates.Points[plate.Key], plates.Points[neighbour] );
 							}
 						}
 					}
@@ -75,24 +78,33 @@ internal class MountainousElevationBuilder : IElevationBuilder {
 
 		float minimumElevation = float.MaxValue;
 		float maximumElevation = float.MinValue;
-		Queue<Cell> currentQueue = [];
-		HashSet<Cell> visited = [];
+		Queue<int> currentQueue = [];
+		HashSet<int> visited = [];
 		foreach( KeyValuePair<Edge, float> item in collidingEdges ) {
 			Edge edge = item.Key;
 			float intensity = item.Value;
 			float magnitude = edge.Magnitude();
+			Edge control = controls[edge];
+			int controlSpan = Math.Max( Math.Abs( control.A.X - control.B.X ), Math.Abs( control.A.Y - control.B.Y ) );
+			int levels = 0;
+			// With amplitude 0.5, a split may be only a quarter of the control span from an endpoint.
+			// Require at least two integer units on either side, allowing for the span to halve each level.
+			for( int span = controlSpan; levels < 4 && span >= 8; span /= 2 ) {
+				levels++;
+			}
 
-			if( magnitude > 32 ) {
-				NoisyEdge noisyEdge = _noisyEdgeFactory.Create( edge, controls[edge], 0.5f, 4 );
+			if( magnitude > 32 && levels > 0 ) {
+				NoisyEdge noisyEdge = _noisyEdgeFactory.Create( edge, control, 0.5f, levels );
 
-				IReadOnlyList<Cell> cells = map.Search( edge.GetBoundingBox() );
+				IReadOnlyList<int> cells = map.Search( edge.GetBoundingBox() );
 
-				foreach( Cell cell in cells ) {
+				foreach( int cell in cells ) {
 
 					cancellationToken.ThrowIfCancellationRequested();
 
+					Polygon polygon = map.ExportPolygon( cell );
 					foreach( Edge noiseEdge in noisyEdge.Noise ) {
-						if( cell.Polygon.HasIntersection( noiseEdge )
+						if( polygon.HasIntersection( noiseEdge )
 							&& inlandDistance.TryGetValue( cell, out float distance )
 						) {
 							float elevation = distance * intensity;
@@ -105,20 +117,20 @@ internal class MountainousElevationBuilder : IElevationBuilder {
 							result[cell] = elevation;
 
 							visited.Add( cell );
-							foreach( Cell neighbour in map.Neighbours[cell] ) {
+							foreach( int neighbour in map.GetNeighbourIndices( cell ) ) {
 								currentQueue.Enqueue( neighbour );
 							}
 						}
 					}
 				}
 			} else {
-				IReadOnlyList<Cell> cells = map.Search( edge.GetBoundingBox() );
+				IReadOnlyList<int> cells = map.Search( edge.GetBoundingBox() );
 
-				foreach( Cell cell in cells ) {
+				foreach( int cell in cells ) {
 
 					cancellationToken.ThrowIfCancellationRequested();
 
-					if( cell.Polygon.HasIntersection( edge )
+					if( map.ExportPolygon( cell ).HasIntersection( edge )
 						&& inlandDistance.TryGetValue( cell, out float distance )
 					) {
 						float elevation = distance * intensity;
@@ -131,7 +143,7 @@ internal class MountainousElevationBuilder : IElevationBuilder {
 						result[cell] = elevation;
 
 						visited.Add( cell );
-						foreach( Cell neighbour in map.Neighbours[cell] ) {
+						foreach( int neighbour in map.GetNeighbourIndices( cell ) ) {
 							currentQueue.Enqueue( neighbour );
 						}
 					}
@@ -140,13 +152,13 @@ internal class MountainousElevationBuilder : IElevationBuilder {
 			}
 		}
 
-		Queue<Cell> newQueue = [];
+		Queue<int> newQueue = [];
 		do {
 			while( currentQueue.Count > 0 ) {
-				Cell currentCell = currentQueue.Dequeue();
+				int currentCell = currentQueue.Dequeue();
 				if( visited.Add( currentCell ) ) {
 					if( inlandDistance.TryGetValue( currentCell, out float elevation ) ) {
-						foreach( Cell neighbour in map.Neighbours[currentCell] ) {
+						foreach( int neighbour in map.GetNeighbourIndices( currentCell ) ) {
 							currentQueue.Enqueue( neighbour );
 
 							if( result.TryGetValue( neighbour, out float neighbourElevation ) ) {
@@ -164,6 +176,6 @@ internal class MountainousElevationBuilder : IElevationBuilder {
 
 		} while( currentQueue.Count > 0 );
 
-		return Task.FromResult<IReadOnlyDictionary<Cell, float>>( result);
+		return Task.FromResult<IReadOnlyDictionary<int, float>>( result);
 	}
 }

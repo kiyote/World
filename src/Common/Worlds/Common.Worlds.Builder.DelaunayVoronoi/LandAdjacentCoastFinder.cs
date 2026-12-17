@@ -1,15 +1,15 @@
 ﻿namespace Common.Worlds.Builder.DelaunayVoronoi;
 
 internal sealed class LandAdjacentCoastFinder : ICoastFinder {
-	IReadOnlySet<Cell> ICoastFinder.Find(
+	IReadOnlySet<int> ICoastFinder.Find(
 		ISize size,
 		ISearchableVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlySet<Cell> saltwater
+		IReadOnlySet<int> landform,
+		IReadOnlySet<int> saltwater
 	) {
-		HashSet<Cell> coast = [];
-		foreach( Cell land in landform ) {
-			foreach( Cell neighbour in map.Neighbours[land] ) {
+		HashSet<int> coast = [];
+		foreach( int land in landform ) {
+			foreach( int neighbour in map.GetNeighbourIndices( land ) ) {
 				if( saltwater.Contains( neighbour ) ) {
 					coast.Add( neighbour );
 				}

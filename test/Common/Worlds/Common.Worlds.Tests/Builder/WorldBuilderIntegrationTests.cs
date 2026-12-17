@@ -1,4 +1,4 @@
-﻿namespace Common.Worlds.Builder.Tests;
+namespace Common.Worlds.Builder.Tests;
 
 [TestFixture]
 public sealed class WorldBuilderIntegrationTests {
@@ -28,7 +28,7 @@ public sealed class WorldBuilderIntegrationTests {
 	public void SetUp() {
 		_scope = _provider.CreateScope();
 
-		_worldBuilder = _provider.GetRequiredService<IWorldBuilder>();
+		_worldBuilder = _scope.ServiceProvider.GetRequiredService<IWorldBuilder>();
 	}
 
 	[TearDown]

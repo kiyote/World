@@ -57,20 +57,20 @@ internal sealed class VoronoiWorldMapGenerator : IWorldMapGenerator {
 
 		// Floodfills the map from the edge to find all "not land" cells that
 		// are not fully surrounded by land.
-		IReadOnlySet<Cell> saltwater = _saltwaterBuilder.Find( size, landform.Map, landform.Cells );
+		IReadOnlySet<int> saltwater = _saltwaterBuilder.Find( size, landform.Map, landform.Cells );
 
 		// Finds all ocean cells that are adjacent to land
-		IReadOnlySet<Cell> coast = _coastBuilder.Find( size, landform.Map, landform.Cells, saltwater );
+		IReadOnlySet<int> coast = _coastBuilder.Find( size, landform.Map, landform.Cells, saltwater );
 		// Calculate the inland distance to the ocean for each cell.
-		IReadOnlyDictionary<Cell, float> inlandDistance = await _inlandDistanceFinder.CreateAsync( size, landform.Map, landform.Cells, coast, cancellationToken ).ConfigureAwait( false );
+		IReadOnlyDictionary<int, float> inlandDistance = await _inlandDistanceFinder.CreateAsync( size, landform.Map, landform.Cells, coast, cancellationToken ).ConfigureAwait( false );
 
 		// Apply an elevation to the cells
-		IReadOnlyDictionary<Cell, float> elevation = await _elevationBuilder.CreateAsync( size, tectonicPlates, landform.Map, landform.Cells, inlandDistance, cancellationToken ).ConfigureAwait( false );
+		IReadOnlyDictionary<int, float> elevation = await _elevationBuilder.CreateAsync( size, tectonicPlates, landform.Map, landform.Cells, inlandDistance, cancellationToken ).ConfigureAwait( false );
 
-		Dictionary<Cell, float> scaledElevation = [];
+		Dictionary<int, float> scaledElevation = [];
 		float minElevation = float.MaxValue;
 		float maxElevation = float.MinValue;
-		foreach( KeyValuePair<Cell, float> kvp in elevation ) {
+		foreach( KeyValuePair<int, float> kvp in elevation ) {
 			float scaled = kvp.Value;
 			//float scaled = _elevationScaler.Scale( kvp.Value );
 			if( scaled < minElevation ) {
@@ -83,17 +83,17 @@ internal sealed class VoronoiWorldMapGenerator : IWorldMapGenerator {
 		}
 		// Normalize the elevation to be between 0 and 1
 		float range = ( maxElevation - minElevation );
-		foreach( KeyValuePair<Cell, float> kvp in scaledElevation ) {
+		foreach( KeyValuePair<int, float> kvp in scaledElevation ) {
 			scaledElevation[kvp.Key] = ( kvp.Value - minElevation ) / range;
 		}
 
 		// Prepares the various features of the map.
 
 		// Finds all cells that are "not land" that are not saltwater.
-		IReadOnlySet<Cell> freshwater = _freshwaterBuilder.Create( size, landform.Map, landform.Cells, saltwater );
+		IReadOnlySet<int> freshwater = _freshwaterBuilder.Create( size, landform.Map, landform.Cells, saltwater );
 		// Determines all freshwater cells that are adjacent to other freshwater
 		// cells. ie - This will contain the "clumps" of freshwater cells.
-		IReadOnlyList<IReadOnlySet<Cell>> lakes = _lakeBuilder.Finder( size, landform.Map, landform.Cells, saltwater, freshwater );
+		IReadOnlyList<IReadOnlySet<int>> lakes = _lakeBuilder.Finder( size, landform.Map, landform.Cells, saltwater, freshwater );
 
 		// Now we can render the map.
 
@@ -103,8 +103,8 @@ internal sealed class VoronoiWorldMapGenerator : IWorldMapGenerator {
 		// but there is a feature of a Forest present in that terrain.
 		IBuffer<TileTerrain> terrain = _bufferFactory.Create( size.Width, size.Height, TileTerrain.Ocean );
 
-		foreach( KeyValuePair<Cell, float> kvp in scaledElevation ) {
-			Cell cell = kvp.Key;
+		foreach( KeyValuePair<int, float> kvp in scaledElevation ) {
+			int cell = kvp.Key;
 			float height = kvp.Value;
 			TileTerrain tileTerrain;
 			if( height > 0.6f ) {
@@ -116,15 +116,15 @@ internal sealed class VoronoiWorldMapGenerator : IWorldMapGenerator {
 			} else {
 				tileTerrain = TileTerrain.Plain;
 			}
-			_rasterizer.Rasterize( cell.Polygon.Points, ( x, y ) => {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( x, y ) => {
 				terrain[x, y] = tileTerrain;
 			} );
 		}
 
 		// Apply the coastline
-		RenderTerrain( terrain, coast, TileTerrain.Coast );
+		RenderTerrain( terrain, landform.Map, coast, TileTerrain.Coast );
 		// Paint the freshwater
-		RenderTerrain( terrain, freshwater, TileTerrain.Lake );
+		RenderTerrain( terrain, landform.Map, freshwater, TileTerrain.Lake );
 
 		// TODO - Something with this.
 		IBuffer<TileFeature> feature = _bufferFactory.Create( size.Width, size.Height, TileFeature.None );
@@ -137,11 +137,12 @@ internal sealed class VoronoiWorldMapGenerator : IWorldMapGenerator {
 
 	private void RenderTerrain(
 		IBuffer<TileTerrain> buffer,
-		IReadOnlySet<Cell> cells,
+		IVoronoi map,
+		IReadOnlySet<int> cells,
 		TileTerrain terrain
 	) {
-		foreach( Cell cell in cells ) {
-			_rasterizer.Rasterize( cell.Polygon.Points, ( x, y ) => {
+		foreach( int cell in cells ) {
+			_rasterizer.Rasterize( map.GetCellVertices( cell ), ( x, y ) => {
 				buffer[x, y] = terrain;
 			} );
 		}
@@ -150,12 +151,13 @@ internal sealed class VoronoiWorldMapGenerator : IWorldMapGenerator {
 
 	private void RenderFeature(
 		IBuffer<TileFeature> buffer,
-		IReadOnlySet<Cell> cells,
-		Func<Cell, TileFeature> calculateFeature
+		IVoronoi map,
+		IReadOnlySet<int> cells,
+		Func<int, TileFeature> calculateFeature
 	) {
-		foreach( Cell cell in cells ) {
+		foreach( int cell in cells ) {
 			TileFeature feature = calculateFeature( cell );
-			_rasterizer.Rasterize( cell.Polygon.Points, ( x, y ) => {
+			_rasterizer.Rasterize( map.GetCellVertices( cell ), ( x, y ) => {
 				buffer[x, y] |= feature;
 			} );
 		}

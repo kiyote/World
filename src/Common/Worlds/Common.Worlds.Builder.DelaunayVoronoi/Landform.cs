@@ -3,14 +3,14 @@
 internal class Landform {
 
 	public Landform(
-		IReadOnlySet<Cell> cells,
+		IReadOnlySet<int> cells,
 		ISearchableVoronoi map
 	) {
 		Cells = cells;
 		Map = map;
 	}
 
-	public IReadOnlySet<Cell> Cells { get; }
+	public IReadOnlySet<int> Cells { get; }
 
 	public ISearchableVoronoi Map { get; }
 }

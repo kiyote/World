@@ -1,4 +1,4 @@
-﻿namespace Common.Worlds.Builder.DelaunayVoronoi;
+namespace Common.Worlds.Builder.DelaunayVoronoi;
 
 internal class TectonicLandformBuilder : ILandformBuilder {
 
@@ -36,20 +36,22 @@ internal class TectonicLandformBuilder : ILandformBuilder {
 		TectonicPlates tectonicPlates,
 		CancellationToken cancellationToken
 	) {
-		HashSet<Cell> cells;
+		HashSet<int> cells;
 		IVoronoi landform;
 		float terrainDensity;
 		int monitorStage = 1;
 		do {
+			cancellationToken.ThrowIfCancellationRequested();
+
 			// Find all the cells that fall on the edges of the tectonic plates
 			int cellSize = Math.Min( size.Width, size.Height ) / RoughCellCount;
 			cells = [];
 			landform = _voronoiBuilder.Create( size, cellSize );
 			foreach( Edge edge in tectonicPlates.Plates.Edges ) {
 				if( ( _random.NextFloat() > 0.5f ) ) {
-					foreach( Cell cell in landform.Cells ) {
-						if( !cell.IsOpen
-							&& cell.Polygon.HasIntersection( edge )
+					for( int cell = 0; cell < landform.Cells.Length; cell++ ) {
+						if( !landform.Cells[cell].IsOpen
+							&& landform.ExportPolygon( cell ).HasIntersection( edge )
 						) {
 							cells.Add( cell );
 						}
@@ -60,15 +62,17 @@ internal class TectonicLandformBuilder : ILandformBuilder {
 			while( cellSize >= ( MinimumCellSize * 3 ) ) {
 				cellSize /= 3;
 				monitorStage += 1;
+				IVoronoi previousLandform = landform;
 				landform = _voronoiBuilder.Create( size, cellSize );
 				ISearchableVoronoi searchableLandform = _searchableVoronoiFactory.Create( landform, size );
 
-				HashSet<Cell> newCells = [];
-				foreach( Cell cell in cells ) {
-					IReadOnlyList<Cell> landformCells = searchableLandform.Search( cell.BoundingBox );
-					foreach( Cell newCell in landformCells ) {
-						if (!newCell.IsOpen
-							&& newCell.Polygon.HasOverlap( cell.Polygon )
+				HashSet<int> newCells = [];
+				foreach( int cell in cells ) {
+					IReadOnlyList<int> landformCells = searchableLandform.Search( previousLandform.Cells[cell].BoundingBox );
+					Polygon previousPolygon = previousLandform.ExportPolygon( cell );
+					foreach( int newCell in landformCells ) {
+						if( !landform.Cells[newCell].IsOpen
+							&& landform.ExportPolygon( newCell ).HasOverlap( previousPolygon )
 						) {
 							newCells.Add( newCell );
 						}
@@ -78,7 +82,7 @@ internal class TectonicLandformBuilder : ILandformBuilder {
 				cells = newCells;
 			}
 
-			terrainDensity = (float)cells.Count / (float)landform.Cells.Count;
+			terrainDensity = (float)cells.Count / landform.Cells.Length;
 
 		} while( terrainDensity < MinimumDensity
 			|| terrainDensity > MaximumDensity

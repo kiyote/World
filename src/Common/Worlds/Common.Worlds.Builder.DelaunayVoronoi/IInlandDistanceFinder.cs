@@ -2,11 +2,11 @@
 
 public interface IInlandDistanceFinder {
 
-	Task<IReadOnlyDictionary<Cell, float>> CreateAsync(
+	Task<IReadOnlyDictionary<int, float>> CreateAsync(
 		ISize size,
 		ISearchableVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlySet<Cell> coast,
+		IReadOnlySet<int> landform,
+		IReadOnlySet<int> coast,
 		CancellationToken cancellationToken
 	);
 }

@@ -2,11 +2,11 @@
 
 public interface ILakeFinder {
 
-	IReadOnlyList<IReadOnlySet<Cell>> Finder(
+	IReadOnlyList<IReadOnlySet<int>> Finder(
 		ISize size,
 		IVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlySet<Cell> saltwater,
-		IReadOnlySet<Cell> freshwater
+		IReadOnlySet<int> landform,
+		IReadOnlySet<int> saltwater,
+		IReadOnlySet<int> freshwater
 	);
 }

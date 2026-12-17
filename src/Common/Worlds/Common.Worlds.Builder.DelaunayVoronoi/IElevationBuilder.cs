@@ -2,12 +2,12 @@
 
 public interface IElevationBuilder {
 
-	Task<IReadOnlyDictionary<Cell, float>> CreateAsync(
+	Task<IReadOnlyDictionary<int, float>> CreateAsync(
 		ISize size,
 		TectonicPlates tectonicPlates,
 		ISearchableVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlyDictionary<Cell, float> inlandDistance,
+		IReadOnlySet<int> landform,
+		IReadOnlyDictionary<int, float> inlandDistance,
 		CancellationToken cancellationToken
 	);
 }

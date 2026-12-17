@@ -29,8 +29,8 @@ internal sealed class LinearInlandDistanceFinderIntegrationTests {
 		Directory.CreateDirectory( _folder );
 		var services = new ServiceCollection();
 		services.AddDelaunayVoronoiWorldBuilder();
-		services.AddRasterizer();
-		services.AddNumericBuffers();
+		services.AddRaggedBuffers();
+		services.AddRaggedNumericBuffers();
 
 		_provider = services.BuildServiceProvider();
 
@@ -68,19 +68,19 @@ internal sealed class LinearInlandDistanceFinderIntegrationTests {
 		ISize size = new Point( 1600, 900 );
 		TectonicPlates tectonicPlates = _tectonicPlateBuilder.Create( size );
 		Landform landform = await _landformBuilder.CreateAsync( size, tectonicPlates, TestContext.CurrentContext.CancellationToken );
-		IReadOnlySet<Cell> saltwater = _saltwaterBuilder.Find( size, landform.Map, landform.Cells );
-		IReadOnlySet<Cell> coast = _coastBuilder.Find( size, landform.Map, landform.Cells, saltwater );
-		IReadOnlyDictionary<Cell, float> elevation = await ( _builder as IInlandDistanceFinder ).CreateAsync( size, landform.Map, landform.Cells, coast, TestContext.CurrentContext.CancellationToken );
+		IReadOnlySet<int> saltwater = _saltwaterBuilder.Find( size, landform.Map, landform.Cells );
+		IReadOnlySet<int> coast = _coastBuilder.Find( size, landform.Map, landform.Cells, saltwater );
+		IReadOnlyDictionary<int, float> elevation = await ( _builder as IInlandDistanceFinder ).CreateAsync( size, landform.Map, landform.Cells, coast, TestContext.CurrentContext.CancellationToken );
 
 		float maximum = elevation.Max( kvp => kvp.Value );
 
 		INumericBuffer<float> buffer = _numericBufferFactory.Create<float>( size.Width, size.Height, 0.0f );
 
-		foreach( Cell cell in landform.Cells ) {
+		foreach( int cell in landform.Cells ) {
 			if( !elevation.TryGetValue( cell, out float intensity ) ) {
 				intensity = 0.0f;
 			}
-			_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 				buffer[x, y] = intensity;
 			} );
 		}

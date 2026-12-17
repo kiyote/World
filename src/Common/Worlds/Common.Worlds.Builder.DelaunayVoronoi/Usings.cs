@@ -1,4 +1,4 @@
-﻿global using Common.Core;
+global using Common.Core;
 global using Kiyote.Geometry;
 global using Kiyote.Geometry.DelaunayVoronoi;
-global using Kiyote.Geometry.Randomization;
+global using Kiyote.Mathematics.Randomization;

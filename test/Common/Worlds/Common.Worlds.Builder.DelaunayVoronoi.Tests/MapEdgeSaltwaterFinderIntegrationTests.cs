@@ -26,12 +26,9 @@ internal sealed class MapEdgeSaltwaterFinderIntegrationTests {
 		_folder = Path.Combine( rootPath, nameof( MapEdgeSaltwaterFinderIntegrationTests ) );
 		Directory.CreateDirectory( _folder );
 		var services = new ServiceCollection();
-		services.AddBuffers();
+		services.AddRaggedBuffers();
 		services.AddCommonWorlds();
 		services.AddDelaunayVoronoiWorldBuilder();
-		services.AddRandomization();
-		services.AddDelaunayVoronoi();
-		services.AddRasterizer();
 
 		_provider = services.BuildServiceProvider();
 
@@ -65,19 +62,19 @@ internal sealed class MapEdgeSaltwaterFinderIntegrationTests {
 		ISize size = new Point( 1920, 1080 );
 		TectonicPlates tectonicPlates = _tectonicPlateBuilder.Create( size );
 		Landform landform = await _landformBuilder.CreateAsync( size, tectonicPlates, TestContext.CurrentContext.CancellationToken );
-		IReadOnlySet<Cell> saltwater = ( _builder as ISaltwaterFinder ).Find( size, landform.Map, landform.Cells );
+		IReadOnlySet<int> saltwater = ( _builder as ISaltwaterFinder ).Find( size, landform.Map, landform.Cells );
 
 		IBuffer<float> buffer = _bufferFactory.Create<float>( size.Width, size.Height, 0.0f );
 
 
-		foreach( Cell cell in landform.Cells ) {
-			_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+		foreach( int cell in landform.Cells ) {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 				buffer[x, y] = 0.3f;
 			} );
 		}
 
-		foreach( Cell cell in saltwater ) {
-			_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+		foreach( int cell in saltwater ) {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 				buffer[x, y] = 1.0f;
 			} );
 		}

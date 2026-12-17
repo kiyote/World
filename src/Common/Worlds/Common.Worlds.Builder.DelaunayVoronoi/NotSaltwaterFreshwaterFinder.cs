@@ -1,14 +1,14 @@
-﻿namespace Common.Worlds.Builder.DelaunayVoronoi;
+namespace Common.Worlds.Builder.DelaunayVoronoi;
 
 internal class NotSaltwaterFreshwaterFinder : IFreshwaterFinder {
-	IReadOnlySet<Cell> IFreshwaterFinder.Create(
+	IReadOnlySet<int> IFreshwaterFinder.Create(
 		ISize size,
 		IVoronoi map,
-		IReadOnlySet<Cell> landform,
-		IReadOnlySet<Cell> saltwater
+		IReadOnlySet<int> landform,
+		IReadOnlySet<int> saltwater
 	) {
-		HashSet<Cell> freshwater = [];
-		foreach( Cell cell in map.Cells ) {
+		HashSet<int> freshwater = [];
+		for( int cell = 0; cell < map.Cells.Length; cell++ ) {
 			if( !landform.Contains( cell )
 				&& !saltwater.Contains( cell )
 			) {

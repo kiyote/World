@@ -1,19 +1,19 @@
-﻿namespace Common.Worlds.Builder.DelaunayVoronoi;
+namespace Common.Worlds.Builder.DelaunayVoronoi;
 
 internal sealed class MapEdgeSaltwaterFinder : ISaltwaterFinder {
 
-	IReadOnlySet<Cell> ISaltwaterFinder.Find(
+	IReadOnlySet<int> ISaltwaterFinder.Find(
 		ISize size,
 		ISearchableVoronoi map,
-		IReadOnlySet<Cell> landform
+		IReadOnlySet<int> landform
 	) {
-		Cell start = map.Cells[0];
+		int start = -1;
 		bool foundStart = false;
 
 		// Find a cell along the top of the map that isn't land
 		Rect topEdge = new Rect( 0, 0, size.Width, 1 );
-		IReadOnlyList<Cell> edgeCells = map.Search( topEdge );
-		foreach( Cell cell in edgeCells ) {
+		IReadOnlyList<int> edgeCells = map.Search( topEdge );
+		foreach( int cell in edgeCells ) {
 			if( !landform.Contains( cell ) ) {
 				foundStart = true;
 				start = cell;
@@ -26,18 +26,18 @@ internal sealed class MapEdgeSaltwaterFinder : ISaltwaterFinder {
 			throw new InvalidOperationException( "Unable to find non-land at top edge of map." );
 		}
 
-		HashSet<Cell> saltwater = [];
+		HashSet<int> saltwater = [];
 
-		Queue<Cell> queue = new Queue<Cell>();
+		Queue<int> queue = new Queue<int>();
 		queue.Enqueue( start );
 
-		HashSet<Cell> visited = [];
+		HashSet<int> visited = [];
 		while( queue.Count != 0 ) {
 			// From the starting cell, check to see if we've been here before...
-			Cell cell = queue.Dequeue();
+			int cell = queue.Dequeue();
 			if( visited.Add( cell ) ) {
 				// Now add every neighbour of the cell if it's not land
-				foreach( Cell neighbour in map.Neighbours[cell] ) {
+				foreach( int neighbour in map.GetNeighbourIndices( cell ) ) {
 					if( !landform.Contains( neighbour ) ) {
 						queue.Enqueue( neighbour );
 					}

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Common.Worlds.Builder;
 
@@ -10,7 +10,7 @@ public static class ExtensionMethods {
 		this IServiceCollection services
 	) {
 		services.TryAddSingleton<INeighbourLocator, HexNeighbourLocator>();
-		services.TryAddSingleton<IWorldBuilder, WorldBuilder>();
+		services.TryAddScoped<IWorldBuilder, WorldBuilder>();
 
 		return services;
 	}

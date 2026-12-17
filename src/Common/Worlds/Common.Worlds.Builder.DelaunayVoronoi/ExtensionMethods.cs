@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Kiyote.Mathematics.Noises;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Common.Worlds.Builder.DelaunayVoronoi;
@@ -9,19 +10,24 @@ public static class ExtensionMethods {
 		this IServiceCollection services
 	) {
 		services.AddRandomization();
-		services.AddDelaunayVoronoi();
+		services.AddGeometry();
 
-		services.TryAddSingleton<ILandformBuilder, TectonicLandformBuilder>();
-		services.TryAddSingleton<IWorldMapGenerator, VoronoiWorldMapGenerator>();
-		services.TryAddSingleton<IVoronoiBuilder, VoronoiBuilder>();
+		// Kiyote.Code registers the noise factory as a singleton, but it uses scoped IRandom.
+		ServiceDescriptor noiseFactory = new ServiceCollection().AddNoise()
+			.Single( descriptor => descriptor.ServiceType == typeof( INoisyEdgeFactory ) );
+		services.TryAddScoped( noiseFactory.ServiceType, noiseFactory.ImplementationType! );
+
+		services.TryAddScoped<ILandformBuilder, TectonicLandformBuilder>();
+		services.TryAddScoped<IWorldMapGenerator, VoronoiWorldMapGenerator>();
+		services.TryAddScoped<IVoronoiBuilder, VoronoiBuilder>();
 		services.TryAddSingleton<ISaltwaterFinder, MapEdgeSaltwaterFinder>();
 		services.TryAddSingleton<IFreshwaterFinder, NotSaltwaterFreshwaterFinder>();
 		services.TryAddSingleton<ILakeFinder, LandlockedLakeFinder>();
 		services.TryAddSingleton<ICoastFinder, LandAdjacentCoastFinder>();
 
-		services.TryAddSingleton<ITectonicPlateBuilder, TectonicPlateBuilder>();
+		services.TryAddScoped<ITectonicPlateBuilder, TectonicPlateBuilder>();
 		services.TryAddSingleton<IInlandDistanceFinder, LinearInlandDistanceFinder>();
-		services.TryAddSingleton<IElevationBuilder, MountainousElevationBuilder>();
+		services.TryAddScoped<IElevationBuilder, MountainousElevationBuilder>();
 		services.TryAddSingleton<IElevationScaler, ExponentialElevationScaler>();
 
 		return services;

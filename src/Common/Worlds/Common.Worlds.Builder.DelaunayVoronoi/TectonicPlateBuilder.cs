@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 
 namespace Common.Worlds.Builder.DelaunayVoronoi;
 
@@ -23,8 +23,8 @@ internal sealed class TectonicPlateBuilder : ITectonicPlateBuilder {
 		int cellSize = Math.Min( size.Width, size.Height ) / RoughCellCount;
 		IVoronoi plates = _voronoiBuilder.Create( size, cellSize );
 
-		Dictionary<Cell, Vector2> velocities = [];
-		foreach (Cell cell in plates.Cells) {
+		Dictionary<int, Vector2> velocities = [];
+		for( int cell = 0; cell < plates.Cells.Length; cell++ ) {
 			velocities[cell] = new Vector2(
 				_random.NextFloat(-1.0f, 1.0f),
 				_random.NextFloat(-1.0f, 1.0f)

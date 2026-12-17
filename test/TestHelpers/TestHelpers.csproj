@@ -1,8 +1,8 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<ItemGroup>
-		<PackageReference Include="Kiyote.Buffers" />
-		<PackageReference Include="Kiyote.Imaging" />
+		<PackageReference Include="Kiyote.Code" />
+		<PackageReference Include="System.IO.Abstractions" />
 	</ItemGroup>
 
 </Project>

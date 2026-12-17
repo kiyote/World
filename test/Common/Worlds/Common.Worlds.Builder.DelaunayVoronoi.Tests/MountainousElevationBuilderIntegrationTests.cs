@@ -3,7 +3,7 @@ using Kiyote.Buffers;
 using Kiyote.Buffers.Numerics;
 using Kiyote.Geometry;
 using Kiyote.Geometry.DelaunayVoronoi;
-using Kiyote.Geometry.Noises;
+using Kiyote.Mathematics.Noises;
 using Kiyote.Geometry.Rasterizers;
 using Point = Kiyote.Geometry.Point;
 
@@ -38,10 +38,8 @@ internal sealed class MountainousElevationBuilderIntegrationTests {
 		Directory.CreateDirectory( _folder );
 		var services = new ServiceCollection();
 		services.AddDelaunayVoronoiWorldBuilder();
-		services.AddRasterizer();
-		services.AddBuffers();
-		services.AddNumericBuffers();
-		services.AddNoise();
+		services.AddRaggedBuffers();
+		services.AddRaggedNumericBuffers();
 
 		_provider = services.BuildServiceProvider();
 		_operators = _provider.GetRequiredService<INumericBufferOperator>();
@@ -84,33 +82,33 @@ internal sealed class MountainousElevationBuilderIntegrationTests {
 		ISize size = new Point( 1920, 1080 ); // 7680, 4320 );
 		TectonicPlates tectonicPlates = _tectonicPlateBuilder.Create( size );
 		Landform landform = await _landformBuilder.CreateAsync( size, tectonicPlates, TestContext.CurrentContext.CancellationToken );
-		IReadOnlySet<Cell> saltwater = _saltwaterFinder.Find( size, landform.Map, landform.Cells );
-		IReadOnlySet<Cell> freshwater = _freshwaterBuilder.Create( size, landform.Map, landform.Cells, saltwater );
-		IReadOnlyList<IReadOnlySet<Cell>> lakes = _lakeFinder.Finder( size, landform.Map, landform.Cells, saltwater, freshwater );
-		IReadOnlySet<Cell> coast = _coastFinder.Find( size, landform.Map, landform.Cells, saltwater );
-		IReadOnlyDictionary<Cell, float> inlandDistance = await _inlandDistanceBuilder.CreateAsync( size, landform.Map, landform.Cells, coast, TestContext.CurrentContext.CancellationToken );
-		IReadOnlyDictionary<Cell, float> elevation = await ( _builder as IElevationBuilder ).CreateAsync( size, tectonicPlates, landform.Map, landform.Cells, inlandDistance, TestContext.CurrentContext.CancellationToken );
+		IReadOnlySet<int> saltwater = _saltwaterFinder.Find( size, landform.Map, landform.Cells );
+		IReadOnlySet<int> freshwater = _freshwaterBuilder.Create( size, landform.Map, landform.Cells, saltwater );
+		IReadOnlyList<IReadOnlySet<int>> lakes = _lakeFinder.Finder( size, landform.Map, landform.Cells, saltwater, freshwater );
+		IReadOnlySet<int> coast = _coastFinder.Find( size, landform.Map, landform.Cells, saltwater );
+		IReadOnlyDictionary<int, float> inlandDistance = await _inlandDistanceBuilder.CreateAsync( size, landform.Map, landform.Cells, coast, TestContext.CurrentContext.CancellationToken );
+		IReadOnlyDictionary<int, float> elevation = await ( _builder as IElevationBuilder ).CreateAsync( size, tectonicPlates, landform.Map, landform.Cells, inlandDistance, TestContext.CurrentContext.CancellationToken );
 
 		float maximum = elevation.Max( kvp => kvp.Value );
 
 		INumericBuffer<float> buffer = _numericBufferFactory.Create<float>( size.Width, size.Height, 0.0f );
 
-		foreach( Cell cell in landform.Cells ) {
+		foreach( int cell in landform.Cells ) {
 			if( !elevation.TryGetValue( cell, out float intensity ) ) {
 				intensity = 0.0f;
 			}
-			_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+			_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 				buffer[x, y] = ( intensity / maximum * 0.8f ) + 0.2f;
 			} );
 		}
 
 		/*
-		foreach (IReadOnlySet<Cell> lake in lakes) {
-			foreach( Cell cell in lake ) {
+		foreach (IReadOnlySet<int> lake in lakes) {
+			foreach( int cell in lake ) {
 				if( !elevation.TryGetValue( cell, out float intensity ) ) {
 					intensity = 0.0f;
 				}
-				_rasterizer.Rasterize( cell.Polygon.Points, ( int x, int y ) => {
+				_rasterizer.Rasterize( landform.Map.GetCellVertices( cell ), ( int x, int y ) => {
 					buffer[x, y] = ( intensity / maximum * 0.8f ) + 0.2f;
 				} );
 			}
